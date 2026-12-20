@@ -9,7 +9,7 @@
 [![Android](https://img.shields.io/badge/Android-7.0%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://developer.android.com/)
 [![Desktop](https://img.shields.io/badge/Desktop-JVM-415F91?style=for-the-badge&logo=openjdk&logoColor=white)](https://kotlinlang.org/compose-multiplatform/)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-3DA639?style=for-the-badge)](./LICENSE)
-[![Release](https://img.shields.io/github/v/release/andreasmlbngaol/a-agent?style=for-the-badge&color=blue)](../../releases)
+[![Release](https://img.shields.io/github/v/release/andreasmlbngaol/a-gent?style=for-the-badge&color=blue)](../../releases)
 
 </div>
 
