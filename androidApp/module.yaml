@@ -1,0 +1,15 @@
+product: android/app
+
+dependencies:
+  - //shared
+  - $libs.androidx.activity.compose
+  - $compose.preview
+  - $compose.uiTooling
+
+settings:
+  compose: enabled
+  android:
+    namespace: id.andreasmlbngaol.agent
+    applicationId: id.andreasmlbngaol.agent
+    versionCode: 1
+    versionName: "0.1.0"
