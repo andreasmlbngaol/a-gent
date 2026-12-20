@@ -7,9 +7,11 @@ import id.andreasmlbngaol.agent.data.model.ModelFamily
 import id.andreasmlbngaol.agent.data.model.ServerSettings
 import id.andreasmlbngaol.agent.data.model.WsEventEnvelope
 import id.andreasmlbngaol.agent.data.model.formatResetCountdown
+import id.andreasmlbngaol.agent.data.model.formatUsedPercent
 import id.andreasmlbngaol.agent.data.model.normalizeServerUrl
 import id.andreasmlbngaol.agent.data.model.parseIsoUtcToEpochSeconds
 import id.andreasmlbngaol.agent.data.model.parseUsagePercent
+import id.andreasmlbngaol.agent.data.model.parseUsedFraction
 import id.andreasmlbngaol.agent.data.model.resolveFamilyAndEffort
 import id.andreasmlbngaol.agent.data.model.resolveVariantModelId
 import id.andreasmlbngaol.agent.data.model.toWebSocketUrl
@@ -122,6 +124,12 @@ class ApiModelsTest {
     @Test
     fun parsesUsagePercentAndCountdown() {
         assertEquals(0.75f, parseUsagePercent("75%"))
+        assertEquals(0.25f, parseUsedFraction("75%"))
+        assertEquals(0.0f, parseUsedFraction("100%"))
+        assertEquals(1.0f, parseUsedFraction("0%"))
+        assertEquals("0%", formatUsedPercent("100%"))
+        assertEquals("25%", formatUsedPercent("75%"))
+        assertEquals("100%", formatUsedPercent("0%"))
         val start = parseIsoUtcToEpochSeconds("2026-12-20T17:00:00Z")!!
         assertEquals("resets in 3h 45m", formatResetCountdown("2026-12-20T20:45:00Z", start))
         assertEquals("resets in 2d 1h", formatResetCountdown("2026-12-22T18:00:00Z", start))

@@ -52,7 +52,8 @@ import id.andreasmlbngaol.agent.data.model.MessageRecord
 import id.andreasmlbngaol.agent.data.model.ToolEventData
 import id.andreasmlbngaol.agent.data.model.UsageEntry
 import id.andreasmlbngaol.agent.data.model.formatResetCountdown
-import id.andreasmlbngaol.agent.data.model.parseUsagePercent
+import id.andreasmlbngaol.agent.data.model.formatUsedPercent
+import id.andreasmlbngaol.agent.data.model.parseUsedFraction
 import id.andreasmlbngaol.agent.data.model.shortGroupLabel
 import id.andreasmlbngaol.agent.data.model.shortWindowLabel
 import id.andreasmlbngaol.agent.data.repository.StreamingMessage
@@ -66,9 +67,9 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 
 @Composable
-fun quotaColor(fraction: Float): Color = when {
-    fraction >= 0.5f -> AccentEmerald
-    fraction >= 0.2f -> AccentAmber
+fun usageColor(usedFraction: Float): Color = when {
+    usedFraction <= 0.5f -> AccentEmerald
+    usedFraction <= 0.8f -> AccentAmber
     else -> MaterialTheme.colorScheme.error
 }
 
@@ -338,8 +339,8 @@ fun UsageTopBarSummary(
 
 @Composable
 private fun MiniQuotaRow(label: String, entry: UsageEntry) {
-    val pct = parseUsagePercent(entry.remaining) ?: 1f
-    val color = quotaColor(pct)
+    val usedFraction = parseUsedFraction(entry.remaining) ?: 0f
+    val color = usageColor(usedFraction)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -357,16 +358,18 @@ private fun MiniQuotaRow(label: String, entry: UsageEntry) {
                 .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.surfaceContainerLowest),
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxHeight()
-                    .fillMaxWidth(pct.coerceIn(0.03f, 1f))
-                    .clip(CircleShape)
-                    .background(color),
-            )
+            if (usedFraction > 0f) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .fillMaxWidth(usedFraction.coerceIn(0f, 1f))
+                        .clip(CircleShape)
+                        .background(color),
+                )
+            }
         }
         Text(
-            text = entry.remaining,
+            text = formatUsedPercent(entry.remaining),
             style = MaterialTheme.typography.labelSmallEmphasized,
             color = color,
         )
@@ -395,7 +398,7 @@ fun UsageQuotaPanel(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
-                    text = "Quota Limits",
+                    text = "Usage",
                     style = MaterialTheme.typography.labelLargeEmphasized,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -407,7 +410,7 @@ fun UsageQuotaPanel(
                     ) {
                         Icon(
                             Icons.Rounded.Refresh,
-                            contentDescription = "Refresh quota",
+                            contentDescription = "Refresh usage",
                             modifier = Modifier.size(16.dp),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -448,8 +451,8 @@ fun UsageQuotaPanel(
                             overflow = TextOverflow.Ellipsis,
                         )
                         entries.forEach { entry ->
-                            val fraction = parseUsagePercent(entry.remaining) ?: 0f
-                            val barColor = quotaColor(fraction)
+                            val usedFraction = parseUsedFraction(entry.remaining) ?: 0f
+                            val barColor = usageColor(usedFraction)
                             val countdown = formatResetCountdown(entry.resetAt, nowSecs)
                             Column(verticalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 4.dp)) {
                                 Row(
@@ -484,7 +487,7 @@ fun UsageQuotaPanel(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
                                     LinearWavyProgressIndicator(
-                                        progress = { fraction },
+                                        progress = { usedFraction },
                                         color = barColor,
                                         trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                                         modifier = Modifier
@@ -492,7 +495,7 @@ fun UsageQuotaPanel(
                                             .height(if (compact) 6.dp else 9.dp),
                                     )
                                     Text(
-                                        text = entry.remaining,
+                                        text = formatUsedPercent(entry.remaining),
                                         style = MaterialTheme.typography.labelSmallEmphasized,
                                         color = barColor,
                                         textAlign = TextAlign.End,

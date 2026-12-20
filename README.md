@@ -35,36 +35,33 @@ monitoring without running a heavy web UI on your server.
 - **Rich Markdown rendering:** Renders headings, bold text, tables, code blocks, and clickable links directly on a clean canvas.
 - **Quiet tool call cards:** Separates single tool calls from grouped tool calls with low-contrast styling, nested detail expansion for parameters/output/error, compact spacing for tool-only turns, and full-width tap targets for mobile reachability.
 - **Model and reasoning effort controls:** Custom grouped model dropdown (Gemini, Orchestrator, Claude, Other) paired with a stepped Reasoning Effort slider featuring a color ramp toward higher effort levels.
-- **Quota monitoring:** Compact two-row top-bar summary (`5h` and `W`), slim stacked drawer/rail cards showing reset countdowns with percentage next to wavy progress bars, and a full `Quota & Usage` section in Settings.
+- **Usage monitoring:** Compact two-row top-bar summary (`5h` and `W`), slim stacked drawer/rail cards showing reset countdowns with consumed usage percentage (`0%` to `100%`) next to wavy progress bars, and a full `Usage` section in Settings.
 - **Adaptive navigation:** Collapsible Desktop navigation rail (expanded and collapsed modes) and a thumb-friendly mobile drawer with distinct rounded section cards. `New Session`, `Settings`, and the theme toggle sit in the bottom thumb zone on mobile.
 - **Comfort controls:** Smooth pixel-based mobile scrollbar, themed Desktop scrollbar, scroll-to-bottom floating button, user-scroll keyboard focus clearing, `Enter` to send / `Shift+Enter` for newline, and persistent font scaling (`Small`, `Normal`, `Large`, `XL`).
-- **Server defaults and device management:** Edit default model, effort, and read-only system instructions (with Edit/Cancel/Save), inspect quota reset countdowns, and revoke paired devices from Settings.
+- **Server defaults and device management:** Edit default model, effort, and read-only system instructions (with Edit/Cancel/Save), inspect usage reset countdowns, and revoke paired devices from Settings.
 
 ---
 
 ## Install
 
-Currently, `v0.1.0` is distributed as source. You can build and run both Android and Desktop clients locally using the bundled Kotlin Toolchain wrapper.
+Download prebuilt packages from the **[Releases page](../../releases/latest)**:
 
 ### Android
 
-1. Clone this repository and ensure the Android SDK is available via `ANDROID_HOME` (or `ANDROID_SDK_ROOT`).
-2. Connect an Android device (or specify a device ID) and run:
-   ```bash
-   ./kotlin run -m androidApp -d <device-id>
-   ```
-   Or build the project with `./kotlin build` and install the generated APK from `build/tasks/_androidApp_buildAndroidDebug/`.
-3. Launch **AGent**, enter your server URL (for example `https://your-server.example.com`), your one-time pairing code, device name, and optional 2FA TOTP code.
+- **`AGent-*-arm.apk`**: Android phones and tablets (ARM64 + ARMv7, signed, R8 minified, resource-shrunk, with baseline profile). Recommended for most devices.
+- **`AGent-*-x86.apk`**: Android emulators, Intel x86 devices, and some ChromeOS setups (x86_64 + x86).
+
+1. Open the downloaded `.apk` on your phone, allowing installation from your browser or files app if prompted.
+2. Launch **AGent**, enter your server URL (for example `https://your-server.example.com`), your one-time pairing code, device name, and optional 2FA TOTP code.
 
 **Requirements:** Android 7.0 (API 24) or newer, plus a running `agent-api` backend.
 
-### Desktop (JVM)
+### Desktop (Linux & Windows)
 
-```bash
-./kotlin run -m desktopApp
-```
+- **Linux (Debian/Ubuntu x86_64):** install `AGent-*-linux-amd64.deb` (`sudo apt install ./AGent-*-linux-amd64.deb`).
+- **Windows (x86_64):** run `AGent-*-windows-x64.msi`.
 
-**Requirements:** A supported JDK and a running `agent-api` backend.
+Both desktop installers bundle their own minimal JVM runtime (no separate Java installation required).
 
 ---
 
@@ -82,11 +79,11 @@ for the full terms.
 ## For developers
 
 This is a Kotlin Multiplatform project targeting Android and Desktop (JVM),
-built with the [Kotlin Toolchain](https://kotlin-toolchain.org/dev/) (Amper).
+built with the [Kotlin Toolchain](https://kotlin-toolchain.org/dev/).
 
 ### Project structure
 
-- [`/androidApp`](./androidApp): Android application module (`id.andreasmlbngaol.agent`, `v0.1.0`).
+- [`/androidApp`](./androidApp): Android application module (`id.andreasmlbngaol.agent`, `v0.1.1`).
 - [`/desktopApp`](./desktopApp): Desktop (JVM) application module.
 - [`/shared`](./shared): Shared Compose UI, networking, storage, and models. Common code lives in [`shared/src`](./shared/src); platform-specific code lives in `shared/src@android` and `shared/src@jvm`.
 

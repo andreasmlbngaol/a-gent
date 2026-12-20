@@ -307,7 +307,7 @@ fun SettingsScreen(
 
             val quotaCard: @Composable () -> Unit = {
                 SettingsSection(
-                    title = "Quota & Usage",
+                    title = "Usage",
                     trailing = {
                         IconButton(
                             onClick = onRefreshUsage,

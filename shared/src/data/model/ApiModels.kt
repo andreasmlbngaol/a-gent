@@ -279,6 +279,21 @@ fun parseUsagePercent(remaining: String): Float? {
     return (numeric / 100f).coerceIn(0f, 1f)
 }
 
+/**
+ * Converts a server-reported remaining percentage (e.g. "73%") into a consumed usage
+ * fraction in 0f..1f (e.g. 0.27f).
+ */
+fun parseUsedFraction(remaining: String): Float? =
+    parseUsagePercent(remaining)?.let { (1f - it).coerceIn(0f, 1f) }
+
+/**
+ * Formats a server-reported remaining percentage as consumed usage percent (e.g. "100%" -> "0%").
+ */
+fun formatUsedPercent(remaining: String): String {
+    val used = parseUsedFraction(remaining) ?: return remaining
+    return "${kotlin.math.round(used * 100f).toInt()}%"
+}
+
 fun shortWindowLabel(window: String): String {
     val lower = window.lowercase()
     return when {

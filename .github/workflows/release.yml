@@ -1,0 +1,279 @@
+name: Release Build
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  JPACKAGE_MODULES: java.base,java.desktop,java.logging,java.management,java.naming,java.net.http,java.prefs,java.security.jgss,java.security.sasl,java.xml,jdk.crypto.ec,jdk.unsupported
+
+jobs:
+  build-android:
+    name: Build signed Android APKs (ARM & x86)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Run shared unit tests
+        run: ./kotlin test -m shared
+
+      - name: Decode release keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "Missing ANDROID_KEYSTORE_BASE64 secret" >&2
+            exit 1
+          fi
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/agent-release.jks"
+          cat > androidApp/keystore.properties <<EOF
+          storeFile=${RUNNER_TEMP}/agent-release.jks
+          storePassword=${ANDROID_KEYSTORE_PASSWORD}
+          keyAlias=${ANDROID_KEY_ALIAS}
+          keyPassword=${ANDROID_KEY_PASSWORD}
+          EOF
+
+      - name: Build signed minified ARM & x86 APKs
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION_TAG="${GITHUB_REF_NAME:-0.1.1}"
+          VERSION_NUM="${VERSION_TAG#v}"
+          mkdir -p artifacts
+          cp androidApp/module.yaml /tmp/module.yaml.orig
+
+          build_abi() {
+            local label="$1"
+            shift
+            python3 - "$VERSION_NUM" "$@" <<'PY'
+          import re, sys
+          from pathlib import Path
+
+          version_num = sys.argv[1]
+          abis = sys.argv[2:]
+          p = Path("androidApp/module.yaml")
+          text = Path("/tmp/module.yaml.orig").read_text()
+          text = re.sub(r'versionName:\s*"[^"]*"', f'versionName: "{version_num}"', text)
+          abi_block = "    abiFilters:\n" + "".join(f"      - {a}\n" for a in abis)
+          sign_block = "    signing:\n      enabled: true\n      propertiesFile: keystore.properties\n"
+          p.write_text(text.rstrip() + "\n" + abi_block + sign_block)
+          PY
+            ./kotlin build -m androidApp -v release
+            local apk="build/tasks/_androidApp_buildAndroidRelease/gradle-project-release.apk"
+            if [ ! -f "$apk" ]; then
+              echo "Expected signed release APK not found at $apk" >&2
+              ls -la build/tasks/_androidApp_buildAndroidRelease/
+              exit 1
+            fi
+            cp "$apk" "artifacts/AGent-${VERSION_TAG}-${label}.apk"
+            echo "=== Verified ${label} APK ==="
+            ls -lh "artifacts/AGent-${VERSION_TAG}-${label}.apk"
+            unzip -l "artifacts/AGent-${VERSION_TAG}-${label}.apk" | grep -E "lib/|dexopt/baseline"
+          }
+
+          build_abi "arm" arm64-v8a armeabi-v7a
+          build_abi "x86" x86_64 x86
+          cp /tmp/module.yaml.orig androidApp/module.yaml
+
+      - name: Verify APK signatures
+        run: |
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
+          for apk in artifacts/*.apk; do
+            "$APKSIGNER" verify --print-certs "$apk"
+          done
+
+      - name: Remove signing files
+        if: always()
+        run: rm -f androidApp/keystore.properties "$RUNNER_TEMP/agent-release.jks" /tmp/module.yaml.orig
+
+      - name: Upload Android APK artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: AGent-android-apks
+          path: artifacts/*.apk
+          if-no-files-found: error
+
+  build-linux-deb:
+    name: Build Linux .deb package
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Build executable JAR
+        run: ./kotlin package -m desktopApp -p jvm -f executable-jar
+
+      - name: Ensure packaging tools
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends fakeroot rpm || true
+
+      - name: Prepare lean jpackage input (Linux x64)
+        run: |
+          python3 scripts/prepare_jpackage_input.py \
+            --jar build/tasks/_desktopApp_executableJarJvm/desktopApp-jvm-executable.jar \
+            --out jpackage-input \
+            --keep-skiko linux-x64
+
+      - name: Package .deb
+        run: |
+          set -euo pipefail
+          VERSION_TAG="${GITHUB_REF_NAME:-0.1.1}"
+          VERSION_NUM="${VERSION_TAG#v}"
+          mkdir -p artifacts
+          jpackage \
+            --type deb \
+            --name AGent \
+            --app-version "$VERSION_NUM" \
+            --vendor "andreasmlbngaol" \
+            --description "Native Kotlin Multiplatform client for your self-hosted Antigravity agent" \
+            --icon shared/composeResources/drawable/agent_app_icon.png \
+            --input jpackage-input \
+            --main-jar agent-app.jar \
+            --main-class id.andreasmlbngaol.agent.MainKt \
+            --dest artifacts \
+            --linux-package-name agent \
+            --linux-shortcut \
+            --linux-menu-group "Utility" \
+            --linux-deb-maintainer "andreasmlbngaol@users.noreply.github.com" \
+            --add-modules "$JPACKAGE_MODULES"
+          mv artifacts/*.deb "artifacts/AGent-${VERSION_TAG}-linux-amd64.deb"
+          ls -lh artifacts/
+
+      - name: Upload Linux .deb artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AGent-linux-deb
+          path: artifacts/*.deb
+          if-no-files-found: error
+
+  build-windows-msi:
+    name: Build Windows .msi installer
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Install WiX Toolset
+        shell: pwsh
+        run: |
+          choco install wixtoolset --no-progress -y
+          $wixBin = "${env:WIX}bin"
+          if (-not (Test-Path $wixBin)) {
+            $wixBin = "C:\Program Files (x86)\WiX Toolset v3.11\bin"
+          }
+          if (-not (Test-Path $wixBin)) {
+            $wixBin = "C:\Program Files (x86)\WiX Toolset v3.14\bin"
+          }
+          echo "$wixBin" >> $env:GITHUB_PATH
+
+      - name: Build executable JAR
+        shell: pwsh
+        run: .\kotlin.bat package -m desktopApp -p jvm -f executable-jar
+
+      - name: Prepare lean jpackage input (Windows x64)
+        shell: pwsh
+        run: |
+          python scripts/prepare_jpackage_input.py `
+            --jar build/tasks/_desktopApp_executableJarJvm/desktopApp-jvm-executable.jar `
+            --out jpackage-input `
+            --keep-skiko windows-x64
+
+      - name: Package .msi
+        shell: pwsh
+        run: |
+          $versionTag = if ($env:GITHUB_REF_NAME) { $env:GITHUB_REF_NAME } else { "0.1.1" }
+          $versionNum = $versionTag.TrimStart("v")
+          New-Item -ItemType Directory -Force -Path artifacts | Out-Null
+          jpackage `
+            --type msi `
+            --name AGent `
+            --app-version $versionNum `
+            --vendor "andreasmlbngaol" `
+            --description "Native Kotlin Multiplatform client for your self-hosted Antigravity agent" `
+            --icon desktopApp/resources/agent_app_icon.ico `
+            --input jpackage-input `
+            --main-jar agent-app.jar `
+            --main-class id.andreasmlbngaol.agent.MainKt `
+            --dest artifacts `
+            --win-shortcut `
+            --win-menu `
+            --win-dir-chooser `
+            --win-per-user-install `
+            --win-upgrade-uuid "d9b6f172-4a8c-4c3e-9a4e-8c0a6e2d4b11" `
+            --add-modules $env:JPACKAGE_MODULES
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem artifacts/*.msi | Move-Item -Destination "artifacts/AGent-${versionTag}-windows-x64.msi" -Force
+          Get-ChildItem artifacts/
+
+      - name: Upload Windows .msi artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AGent-windows-msi
+          path: artifacts/*.msi
+          if-no-files-found: error
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [build-android, build-linux-deb, build-windows-msi]
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Prepare release notes
+        run: |
+          VERSION="${GITHUB_REF_NAME}"
+          cat > NOTES.md <<EOF
+          ## AGent ${VERSION}
+
+          ### Downloads
+          - **\`AGent-${VERSION}-arm.apk\`**: Android phones and tablets (ARM64 + ARMv7, signed, R8 minified, resource-shrunk, with baseline profile). Recommended for almost all Android devices.
+          - **\`AGent-${VERSION}-x86.apk\`**: Android emulators, Intel x86 devices, and some ChromeOS setups (x86_64 + x86).
+          - **\`AGent-${VERSION}-linux-amd64.deb\`**: Debian/Ubuntu Linux desktop installer (x86_64).
+          - **\`AGent-${VERSION}-windows-x64.msi\`**: Windows desktop installer (x86_64).
+          EOF
+          ls -lh artifacts/
+
+      - name: Publish Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/*
+          generate_release_notes: true
+          body_path: NOTES.md
