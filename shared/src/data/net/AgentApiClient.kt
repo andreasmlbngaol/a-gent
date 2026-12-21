@@ -1,14 +1,13 @@
 package id.andreasmlbngaol.agent.data.net
 
+import id.andreasmlbngaol.agent.createPlatformHttpClient
 import id.andreasmlbngaol.agent.data.model.*
 import id.andreasmlbngaol.agent.data.storage.SecureStore
 import id.andreasmlbngaol.agent.data.storage.StoredSessionCredentials
+import id.andreasmlbngaol.agent.percentEncodeUtf8
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
-import io.ktor.client.engine.okhttp.OkHttp
-import io.ktor.client.plugins.HttpTimeout
-import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
-import io.ktor.client.plugins.websocket.WebSockets
+import io.ktor.client.plugins.timeout
 import io.ktor.client.plugins.websocket.webSocket
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
@@ -38,7 +37,6 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
-import java.util.concurrent.TimeUnit
 
 class ApiException(
     val statusCode: Int,
@@ -65,24 +63,7 @@ class AgentApiClient(
 
     private val refreshMutex = Mutex()
 
-    private val client = HttpClient(OkHttp) {
-        engine {
-            config {
-                connectTimeout(15, TimeUnit.SECONDS)
-                readTimeout(45, TimeUnit.SECONDS)
-                writeTimeout(30, TimeUnit.SECONDS)
-                pingInterval(25, TimeUnit.SECONDS)
-            }
-        }
-        install(ContentNegotiation) {
-            json(json)
-        }
-        install(WebSockets)
-        install(HttpTimeout) {
-            requestTimeoutMillis = 45_000
-            connectTimeoutMillis = 15_000
-        }
-    }
+    private val client: HttpClient = createPlatformHttpClient(json)
 
     fun currentCredentials(): StoredSessionCredentials? = secureStore.load()
 
@@ -232,6 +213,38 @@ class AgentApiClient(
 
     suspend fun postMessage(sessionId: String, request: PostMessageRequest): StartRunResponse =
         authorizedPost("/api/v1/sessions/$sessionId/messages", request)
+
+    suspend fun uploadAttachment(
+        sessionId: String,
+        filename: String,
+        mimeType: String,
+        bytes: ByteArray,
+    ): AttachmentRecord {
+        val encodedName = percentEncodeUtf8(filename)
+        val contentTypeVal = runCatching { ContentType.parse(mimeType) }
+            .getOrDefault(ContentType.Application.OctetStream)
+        return executeAuthorized<AttachmentEnvelope> { base, token ->
+            client.post("$base/api/v1/sessions/$sessionId/attachments") {
+                header(HttpHeaders.Authorization, "Bearer $token")
+                header("X-File-Name", encodedName)
+                contentType(contentTypeVal)
+                timeout {
+                    requestTimeoutMillis = 120_000
+                }
+                setBody(bytes)
+            }
+        }.attachment
+    }
+
+    suspend fun downloadAttachmentBytes(sessionId: String, attachmentId: String): ByteArray =
+        executeAuthorized { base, token ->
+            client.get("$base/api/v1/sessions/$sessionId/attachments/$attachmentId") {
+                header(HttpHeaders.Authorization, "Bearer $token")
+                timeout {
+                    requestTimeoutMillis = 60_000
+                }
+            }
+        }
 
     suspend fun cancelRun(runId: String): CancelRunResponse =
         authorizedPost<JsonObject, CancelRunResponse>("/api/v1/runs/$runId/cancel", buildJsonObject {})

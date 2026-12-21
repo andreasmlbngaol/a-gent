@@ -8,8 +8,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -27,7 +25,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -57,22 +54,21 @@ fun expressiveToggleColors() = ToggleButtonDefaults.colors(
 @Composable
 fun AgentBrandMark(
     size: Dp = 44.dp,
-    @Suppress("UNUSED_PARAMETER") containerColor: Color = MaterialTheme.colorScheme.primary,
-    @Suppress("UNUSED_PARAMETER") iconTint: Color = MaterialTheme.colorScheme.onPrimary,
+    containerColor: Color = MaterialTheme.colorScheme.primaryContainer,
+    iconTint: Color = MaterialTheme.colorScheme.onPrimaryContainer,
     modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(size * 0.28f)
     Surface(
         modifier = modifier.size(size),
         shape = shape,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
-        color = Color(0xFFF3F3F5),
+        color = containerColor,
     ) {
-        Image(
+        Icon(
             painter = painterResource(Res.drawable.agent_logo),
             contentDescription = "AGent logo",
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize().clip(shape),
+            tint = iconTint,
+            modifier = Modifier.fillMaxSize(),
         )
     }
 }
@@ -195,6 +191,26 @@ fun effortDangerColor(index: Int, total: Int): Color {
 }
 
 /**
+ * Groups model families into ordered sections: Gemini, Orchestrator, Claude, and Other.
+ */
+fun groupModelFamilies(families: List<ModelFamily>): List<Pair<String, List<ModelFamily>>> {
+    val buckets = linkedMapOf<String, MutableList<ModelFamily>>()
+    for (fam in families) {
+        val idLow = fam.id.lowercase()
+        val lblLow = fam.label.lowercase()
+        val section = when {
+            "orchestrator" in idLow || "orchestrator" in lblLow -> "Orchestrator"
+            "gemini" in idLow || "gemini" in lblLow -> "Gemini"
+            "claude" in idLow || "claude" in lblLow -> "Claude"
+            else -> "Other"
+        }
+        buckets.getOrPut(section) { mutableListOf() }.add(fam)
+    }
+    val order = listOf("Gemini", "Orchestrator", "Claude", "Other")
+    return order.mapNotNull { key -> buckets[key]?.let { key to it.toList() } }
+}
+
+/**
  * Custom grouped dropdown separating Gemini, Orchestrator, Claude, and Other models with dividers.
  */
 @Composable
@@ -205,22 +221,7 @@ fun GroupedModelDropdown(
     onDismiss: () -> Unit,
     onSelect: (ModelFamily) -> Unit,
 ) {
-    val grouped = remember(families) {
-        val buckets = linkedMapOf<String, MutableList<ModelFamily>>()
-        for (fam in families) {
-            val idLow = fam.id.lowercase()
-            val lblLow = fam.label.lowercase()
-            val section = when {
-                "orchestrator" in idLow || "orchestrator" in lblLow -> "Orchestrator"
-                "gemini" in idLow || "gemini" in lblLow -> "Gemini"
-                "claude" in idLow || "claude" in lblLow -> "Claude"
-                else -> "Other"
-            }
-            buckets.getOrPut(section) { mutableListOf() }.add(fam)
-        }
-        val order = listOf("Gemini", "Orchestrator", "Claude", "Other")
-        order.mapNotNull { key -> buckets[key]?.let { key to it.toList() } }
-    }
+    val grouped = remember(families) { groupModelFamilies(families) }
 
     DropdownMenu(
         expanded = expanded,

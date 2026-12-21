@@ -8,6 +8,7 @@
 
 [![Android](https://img.shields.io/badge/Android-7.0%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://developer.android.com/)
 [![Desktop](https://img.shields.io/badge/Desktop-JVM-415F91?style=for-the-badge&logo=openjdk&logoColor=white)](https://kotlinlang.org/compose-multiplatform/)
+[![Web](https://img.shields.io/badge/Web-Wasm-654FF0?style=for-the-badge&logo=webassembly&logoColor=white)](https://andreasmlbngaol.github.io/a-gent/)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-3DA639?style=for-the-badge)](./LICENSE)
 [![Release](https://img.shields.io/github/v/release/andreasmlbngaol/a-gent?style=for-the-badge&color=blue)](../../releases)
 
@@ -17,34 +18,42 @@
 
 ## About
 
-AGent is a native Android and Desktop client for connecting to a self-hosted
-`agent-api` server running Google Antigravity CLI (`agy`). It gives you real-time
-streaming chat, tool inspection, model and reasoning effort controls, and quota
-monitoring without running a heavy web UI on your server.
+AGent is a native Android, Desktop, and Web (Kotlin/Wasm) client for connecting to a
+self-hosted `agent-api` server running Google Antigravity CLI (`agy`). It gives you
+real-time streaming chat, file/image/camera attachments, tool inspection, model and
+reasoning effort controls, and usage monitoring without running a heavy web UI on
+your server.
 
-- **Lightweight and native.** Built with Kotlin Multiplatform and Compose Multiplatform for Android and Desktop (JVM) from a single shared codebase.
+- **Lightweight and multiplatform.** Built with Kotlin Multiplatform and Compose Multiplatform for Android, Desktop (JVM), and Web (WasmJs) from a single shared codebase.
 - **Self-hosted and private.** Connects directly to your own HTTPS/WSS endpoint with one-time pairing codes, rotating refresh tokens, and optional TOTP 2FA.
-- **No hardcoded credentials.** Tokens are stored with Android Keystore AES-256-GCM on Android and a `0600` credentials file on Desktop.
-- **Expressive and focused.** Material 3 Expressive design with Light, Dark, and System themes, persistent font scaling, and low-contrast tool call disclosures that keep answers front and center.
+- **No hardcoded credentials.** Tokens are stored with Android Keystore AES-256-GCM on Android, a `0600` credentials file on Desktop, and browser `localStorage` on Web.
+- **Expressive and focused.** Material 3 Expressive design with Light, Dark, and System themes, dynamic themed Android vector icons, persistent font scaling, and quiet tool call disclosures that keep answers front and center.
 
 ---
 
 ## Features
 
 - **Real-time streaming chat:** Streams assistant responses and tool events live over WebSocket with instant stop/cancel support.
+- **Attachments and camera across platforms:** Send files, images, or live camera photos from Android, Desktop (native V4L2/Media Foundation webcam capture), and Web (`getUserMedia` camera overlay).
+- **Single `+` composer menu:** Clean one-row composer combining attachment actions, an inline expandable grouped model selector (Gemini, Orchestrator, Claude, Other), and a stepped Reasoning Effort slider with a color ramp toward higher effort levels.
 - **Rich Markdown rendering:** Renders headings, bold text, tables, code blocks, and clickable links directly on a clean canvas.
 - **Quiet tool call cards:** Separates single tool calls from grouped tool calls with low-contrast styling, nested detail expansion for parameters/output/error, compact spacing for tool-only turns, and full-width tap targets for mobile reachability.
-- **Model and reasoning effort controls:** Custom grouped model dropdown (Gemini, Orchestrator, Claude, Other) paired with a stepped Reasoning Effort slider featuring a color ramp toward higher effort levels.
 - **Usage monitoring:** Compact two-row top-bar summary (`5h` and `W`), slim stacked drawer/rail cards showing reset countdowns with consumed usage percentage (`0%` to `100%`) next to wavy progress bars, and a full `Usage` section in Settings.
-- **Adaptive navigation:** Collapsible Desktop navigation rail (expanded and collapsed modes) and a thumb-friendly mobile drawer with distinct rounded section cards. `New Session`, `Settings`, and the theme toggle sit in the bottom thumb zone on mobile.
-- **Comfort controls:** Smooth pixel-based mobile scrollbar, themed Desktop scrollbar, scroll-to-bottom floating button, user-scroll keyboard focus clearing, `Enter` to send / `Shift+Enter` for newline, and persistent font scaling (`Small`, `Normal`, `Large`, `XL`).
+- **Adaptive navigation and browser integration:** Collapsible Desktop navigation rail, thumb-friendly mobile drawer with distinct rounded section cards, and full URL hash history routing (`#/chat/<id>`, `#/settings`, `#/settings/quota`) with Back/Forward support on Web.
+- **Comfort controls:** Smooth pixel-based mobile and web scrollbars, themed Desktop scrollbar, scroll-to-bottom floating button, user-scroll keyboard focus clearing, `Enter` to send / `Shift+Enter` for newline, and persistent font scaling (`Small`, `Normal`, `Large`, `XL`).
 - **Server defaults and device management:** Edit default model, effort, and read-only system instructions (with Edit/Cancel/Save), inspect usage reset countdowns, and revoke paired devices from Settings.
 
 ---
 
 ## Install
 
-Download prebuilt packages from the **[Releases page](../../releases/latest)**:
+Download prebuilt packages from the **[Releases page](../../releases/latest)** or open the hosted Web app directly:
+
+### Web (GitHub Pages)
+
+- Open **[andreasmlbngaol.github.io/a-gent](https://andreasmlbngaol.github.io/a-gent/)** in a modern WasmGC-capable browser (Chrome, Edge, Firefox, Safari).
+- Ensure your `agent-api` server enables CORS (`AGENT_CORS_ORIGINS="*"` or includes `https://andreasmlbngaol.github.io`).
+- Because web credentials are stored in `localStorage`, only use the web client on trusted browsers and HTTPS origins.
 
 ### Android
 
@@ -78,14 +87,15 @@ for the full terms.
 
 ## For developers
 
-This is a Kotlin Multiplatform project targeting Android and Desktop (JVM),
+This is a Kotlin Multiplatform project targeting Android, Desktop (JVM), and Web (WasmJs),
 built with the [Kotlin Toolchain](https://kotlin-toolchain.org/dev/).
 
 ### Project structure
 
-- [`/androidApp`](./androidApp): Android application module (`id.andreasmlbngaol.agent`, `v0.1.1`).
+- [`/androidApp`](./androidApp): Android application module (`id.andreasmlbngaol.agent`, `v0.3.0`).
 - [`/desktopApp`](./desktopApp): Desktop (JVM) application module.
-- [`/shared`](./shared): Shared Compose UI, networking, storage, and models. Common code lives in [`shared/src`](./shared/src); platform-specific code lives in `shared/src@android` and `shared/src@jvm`.
+- [`/webApp`](./webApp): Web (WasmJs) application module deployed to GitHub Pages.
+- [`/shared`](./shared): Shared Compose UI, networking, storage, browser routing, and models. Common code lives in [`shared/src`](./shared/src); platform-specific code lives in `shared/src@android`, `shared/src@jvm`, and `shared/src@wasmJs`.
 
 ### Common commands
 
@@ -93,6 +103,8 @@ The `kotlin` (macOS/Linux) and `kotlin.bat` (Windows) wrapper scripts automatica
 
 - Build all modules: `./kotlin build`
 - Run Desktop app: `./kotlin run -m desktopApp`
+- Run Web app (WasmJs): `./kotlin run -m webApp`
+- Build optimized Web release: `./kotlin build -m webApp -v release`
 - Run Android app: `./kotlin run -m androidApp -d <device-id>`
 - Run all tests: `./kotlin test`
 - Run shared module tests only: `./kotlin test -m shared`
@@ -101,6 +113,7 @@ The `kotlin` (macOS/Linux) and `kotlin.bat` (Windows) wrapper scripts automatica
 
 - [Kotlin Multiplatform](https://www.jetbrains.com/help/kotlin-multiplatform-dev/get-started.html) and [Compose Multiplatform](https://kotlinlang.org/compose-multiplatform/)
 - Material 3 Expressive (`material3`)
-- [Ktor Client](https://ktor.io/) (OkHttp, Content Negotiation, WebSockets, `kotlinx.serialization`)
+- [Ktor Client](https://ktor.io/) (OkHttp on Android/JVM, JS engine on WasmJs, Content Negotiation, WebSockets, `kotlinx.serialization`)
 - [multiplatform-markdown-renderer](https://github.com/mikepenz/multiplatform-markdown-renderer)
+- [webcam-capture-driver-native](https://github.com/eduramiba/webcam-capture-driver-native) (Desktop webcam capture)
 - Google Sans Flex font family

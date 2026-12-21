@@ -2,10 +2,15 @@ package id.andreasmlbngaol.agent.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.scrollBy
@@ -20,13 +25,20 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuOpen
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Menu
+import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.*
@@ -34,7 +46,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isShiftPressed
@@ -44,30 +59,37 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import id.andreasmlbngaol.agent.PickedAttachment
 import id.andreasmlbngaol.agent.PlatformBackHandler
 import id.andreasmlbngaol.agent.PlatformLazyVerticalScrollbar
 import id.andreasmlbngaol.agent.data.model.AgentMode
+import id.andreasmlbngaol.agent.data.model.AttachmentRecord
 import id.andreasmlbngaol.agent.data.model.EffortLevel
+import id.andreasmlbngaol.agent.data.model.ModelFamily
 import id.andreasmlbngaol.agent.data.model.SessionRecord
 import id.andreasmlbngaol.agent.data.model.defaultEffortForFamily
-import id.andreasmlbngaol.agent.data.model.effortDisplayLabel
 import id.andreasmlbngaol.agent.data.model.resolveFamilyAndEffort
 import id.andreasmlbngaol.agent.data.model.resolveVariantModelId
 import id.andreasmlbngaol.agent.data.net.ConnectionState
 import id.andreasmlbngaol.agent.data.repository.AppUiState
+import id.andreasmlbngaol.agent.data.repository.PendingAttachment
+import id.andreasmlbngaol.agent.decodeImageBitmap
+import id.andreasmlbngaol.agent.formatFileSize
+import id.andreasmlbngaol.agent.rememberAttachmentPicker
 import id.andreasmlbngaol.agent.ui.components.AgentBrandMark
 import id.andreasmlbngaol.agent.ui.components.EffortSlider
-import id.andreasmlbngaol.agent.ui.components.GroupedModelDropdown
 import id.andreasmlbngaol.agent.ui.components.MessageBubble
 import id.andreasmlbngaol.agent.ui.components.StreamingBubble
 import id.andreasmlbngaol.agent.ui.components.ThemeToggleButton
 import id.andreasmlbngaol.agent.ui.components.UsageQuotaPanel
 import id.andreasmlbngaol.agent.ui.components.UsageTopBarSummary
+import id.andreasmlbngaol.agent.ui.components.groupModelFamilies
 import id.andreasmlbngaol.agent.ui.theme.AccentAmber
 import id.andreasmlbngaol.agent.ui.theme.AccentEmerald
 import id.andreasmlbngaol.agent.ui.theme.AccentRose
@@ -88,6 +110,10 @@ fun ChatScreen(
     onRefreshUsage: () -> Unit,
     onSendMessage: (String) -> Unit,
     onCancelRun: () -> Unit,
+    onAddAttachment: (PickedAttachment) -> Unit,
+    onRemovePendingAttachment: (String) -> Unit,
+    onAttachmentError: (String) -> Unit,
+    onRequestThumbnail: (String, AttachmentRecord) -> Unit,
     onUpdateSessionControls: (
         sessionId: String,
         mode: AgentMode?,
@@ -119,6 +145,10 @@ fun ChatScreen(
                 onOpenQuotaSettings = onOpenQuotaSettings,
                 onSendMessage = onSendMessage,
                 onCancelRun = onCancelRun,
+                onAddAttachment = onAddAttachment,
+                onRemovePendingAttachment = onRemovePendingAttachment,
+                onAttachmentError = onAttachmentError,
+                onRequestThumbnail = onRequestThumbnail,
                 onUpdateSessionControls = onUpdateSessionControls,
             )
         }
@@ -742,6 +772,10 @@ private fun ChatMainPane(
     onOpenQuotaSettings: () -> Unit,
     onSendMessage: (String) -> Unit,
     onCancelRun: () -> Unit,
+    onAddAttachment: (PickedAttachment) -> Unit,
+    onRemovePendingAttachment: (String) -> Unit,
+    onAttachmentError: (String) -> Unit,
+    onRequestThumbnail: (String, AttachmentRecord) -> Unit,
     onUpdateSessionControls: (
         sessionId: String,
         mode: AgentMode?,
@@ -824,6 +858,7 @@ private fun ChatMainPane(
                     state = state,
                     prompt = prompt,
                     isBusy = isBusy,
+                    isWide = !showMenuButton,
                     horizontalPadding = if (showMenuButton) 12.dp else 28.dp,
                     onPromptChange = { prompt = it },
                     onSend = {
@@ -832,6 +867,9 @@ private fun ChatMainPane(
                         onSendMessage(toSend)
                     },
                     onCancel = onCancelRun,
+                    onAddAttachment = onAddAttachment,
+                    onRemovePendingAttachment = onRemovePendingAttachment,
+                    onAttachmentError = onAttachmentError,
                     onUpdateControls = { mode, sandbox, updateModel, model, updateEffort, effort ->
                         onUpdateSessionControls(
                             session.id,
@@ -937,6 +975,8 @@ private fun ChatMainPane(
                         }
                         MessageBubble(
                             message = msg,
+                            attachmentThumbnails = state.attachmentThumbnails,
+                            onRequestThumbnail = { att -> onRequestThumbnail(session.id, att) },
                             modifier = Modifier.padding(bottom = bottomGap),
                         )
                     }
@@ -1007,17 +1047,21 @@ private fun ChatMainPane(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ComposerBar(
     session: SessionRecord,
     state: AppUiState,
     prompt: String,
     isBusy: Boolean,
+    isWide: Boolean,
     horizontalPadding: Dp,
     onPromptChange: (String) -> Unit,
     onSend: () -> Unit,
     onCancel: () -> Unit,
+    onAddAttachment: (PickedAttachment) -> Unit,
+    onRemovePendingAttachment: (String) -> Unit,
+    onAttachmentError: (String) -> Unit,
     onUpdateControls: (
         mode: AgentMode?,
         sandbox: Boolean?,
@@ -1027,8 +1071,96 @@ private fun ComposerBar(
         effort: EffortLevel?,
     ) -> Unit,
 ) {
-    var modelMenuOpen by remember { mutableStateOf(false) }
-    var effortSliderOpen by remember { mutableStateOf(false) }
+    var optionsMenuOpen by remember { mutableStateOf(false) }
+    var modelListExpanded by remember { mutableStateOf(false) }
+    val picker = rememberAttachmentPicker(
+        onPicked = onAddAttachment,
+        onError = onAttachmentError,
+    )
+    val hasUploadingAttachments = state.pendingAttachments.any { it.isUploading }
+    val hasReadyAttachments = state.pendingAttachments.any { it.uploaded != null && it.error == null }
+    val canSend = (prompt.isNotBlank() || hasReadyAttachments) &&
+        !hasUploadingAttachments &&
+        !isBusy &&
+        !state.isSending
+
+    // Always resolve to an explicit real model family (no "CLI default" option).
+    val (resolvedFamily, resolvedEffort) = resolveFamilyAndEffort(
+        session.model ?: state.serverSettings.defaultModel,
+        state.modelFamilies,
+    )
+    val selectedFamily = resolvedFamily ?: state.modelFamilies.firstOrNull()
+    val currentEffortKey = resolvedEffort
+        ?: selectedFamily?.let { defaultEffortForFamily(it, session.effort?.wireValue) }
+    val availableEfforts = selectedFamily?.efforts.orEmpty()
+
+    val dismissOptions: () -> Unit = {
+        optionsMenuOpen = false
+        modelListExpanded = false
+    }
+
+    val optionsContent: @Composable () -> Unit = {
+        ComposerOptionsContent(
+            isBusy = isBusy,
+            supportsCamera = picker.supportsCamera,
+            modelFamilies = state.modelFamilies,
+            selectedFamily = selectedFamily,
+            availableEfforts = availableEfforts,
+            currentEffortKey = currentEffortKey,
+            modelListExpanded = modelListExpanded,
+            cardColor = if (isWide) {
+                MaterialTheme.colorScheme.surfaceContainerLow
+            } else {
+                MaterialTheme.colorScheme.surfaceContainerLowest
+            },
+            onToggleModelList = { modelListExpanded = !modelListExpanded },
+            onPickCamera = {
+                dismissOptions()
+                picker.capturePhoto()
+            },
+            onPickImage = {
+                dismissOptions()
+                picker.pickImage()
+            },
+            onPickFile = {
+                dismissOptions()
+                picker.pickFile()
+            },
+            onSelectFamily = { fam ->
+                modelListExpanded = false
+                val nextEffort = defaultEffortForFamily(fam, currentEffortKey)
+                val variantId = resolveVariantModelId(fam, nextEffort)
+                onUpdateControls(null, null, true, variantId, true, null)
+            },
+            onSelectEffort = { efKey ->
+                if (selectedFamily != null) {
+                    val variantId = resolveVariantModelId(selectedFamily, efKey)
+                    onUpdateControls(null, null, true, variantId, true, null)
+                }
+            },
+        )
+    }
+
+    if (!isWide && optionsMenuOpen) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = dismissOptions,
+            sheetState = sheetState,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            dragHandle = { BottomSheetDefaults.DragHandle() },
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 18.dp),
+            ) {
+                optionsContent()
+            }
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -1045,96 +1177,47 @@ private fun ComposerBar(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                // Always resolve to an explicit real model family (no "CLI default" option).
-                val (resolvedFamily, resolvedEffort) = resolveFamilyAndEffort(
-                    session.model ?: state.serverSettings.defaultModel,
-                    state.modelFamilies,
-                )
-                val selectedFamily = resolvedFamily ?: state.modelFamilies.firstOrNull()
-                val currentEffortKey = resolvedEffort
-                    ?: selectedFamily?.let { defaultEffortForFamily(it, session.effort?.wireValue) }
-                val availableEfforts = selectedFamily?.efforts.orEmpty()
-
-                if (state.modelFamilies.isNotEmpty()) {
-                    Box(
-                        modifier = Modifier.fillMaxWidth(),
-                        contentAlignment = Alignment.CenterEnd,
-                    ) {
-                        Row(
-                            modifier = Modifier.horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Box {
-                                SuggestionChip(
-                                    onClick = { modelMenuOpen = true },
-                                    shape = CircleShape,
-                                    label = {
-                                        Text(
-                                            text = selectedFamily?.label ?: "Select model",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                    },
-                                )
-                                GroupedModelDropdown(
-                                    expanded = modelMenuOpen,
-                                    families = state.modelFamilies,
-                                    selectedFamily = selectedFamily,
-                                    onDismiss = { modelMenuOpen = false },
-                                    onSelect = { fam ->
-                                        modelMenuOpen = false
-                                        val nextEffort = defaultEffortForFamily(fam, currentEffortKey)
-                                        val variantId = resolveVariantModelId(fam, nextEffort)
-                                        onUpdateControls(null, null, true, variantId, true, null)
-                                    },
-                                )
-                            }
-
-                            if (availableEfforts.isNotEmpty() && selectedFamily != null) {
-                                Box {
-                                    SuggestionChip(
-                                        onClick = { effortSliderOpen = true },
-                                        shape = CircleShape,
-                                        label = {
-                                            val efLabel = currentEffortKey?.let(::effortDisplayLabel)
-                                                ?: effortDisplayLabel(availableEfforts.first())
-                                            Text("Effort: $efLabel", style = MaterialTheme.typography.labelMedium)
-                                        },
-                                    )
-                                    DropdownMenu(
-                                        expanded = effortSliderOpen,
-                                        onDismissRequest = { effortSliderOpen = false },
-                                        shape = MaterialTheme.shapes.extraLarge,
-                                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                    ) {
-                                        EffortSlider(
-                                            efforts = availableEfforts,
-                                            selectedEffort = currentEffortKey,
-                                            onEffortSelected = { efKey ->
-                                                val variantId = resolveVariantModelId(selectedFamily, efKey)
-                                                onUpdateControls(null, null, true, variantId, true, null)
-                                            },
-                                            modifier = Modifier
-                                                .width(280.dp)
-                                                .padding(horizontal = 18.dp, vertical = 10.dp),
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
+                if (state.pendingAttachments.isNotEmpty()) {
+                    PendingAttachmentsStrip(
+                        items = state.pendingAttachments,
+                        onRemove = onRemovePendingAttachment,
+                    )
                 }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.Bottom,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    Box {
+                        FilledTonalIconButton(
+                            onClick = { optionsMenuOpen = !optionsMenuOpen },
+                            shapes = IconButtonDefaults.shapes(),
+                            modifier = Modifier.size(48.dp),
+                        ) {
+                            Icon(
+                                Icons.Rounded.Add,
+                                contentDescription = "Attachments and model options",
+                            )
+                        }
+                        if (isWide) {
+                            DropdownMenu(
+                                expanded = optionsMenuOpen,
+                                onDismissRequest = dismissOptions,
+                                shape = MaterialTheme.shapes.extraLarge,
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                modifier = Modifier.width(316.dp),
+                            ) {
+                                Box(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
+                                    optionsContent()
+                                }
+                            }
+                        }
+                    }
+
                     OutlinedTextField(
                         value = prompt,
                         onValueChange = onPromptChange,
@@ -1149,7 +1232,7 @@ private fun ComposerBar(
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                         keyboardActions = KeyboardActions(
                             onSend = {
-                                if (prompt.isNotBlank() && !isBusy && !state.isSending) {
+                                if (canSend) {
                                     onSend()
                                 }
                             },
@@ -1161,7 +1244,7 @@ private fun ComposerBar(
                                     (event.key == Key.Enter || event.key == Key.NumPadEnter) &&
                                     !event.isShiftPressed
                                 ) {
-                                    if (prompt.isNotBlank() && !isBusy && !state.isSending) {
+                                    if (canSend) {
                                         onSend()
                                     }
                                     true
@@ -1187,11 +1270,384 @@ private fun ComposerBar(
                         FilledIconButton(
                             onClick = onSend,
                             shapes = IconButtonDefaults.shapes(),
-                            enabled = prompt.isNotBlank() && !state.isSending,
+                            enabled = canSend,
                             modifier = Modifier.size(52.dp),
                         ) {
                             Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = "Send")
                         }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun ComposerOptionsContent(
+    isBusy: Boolean,
+    supportsCamera: Boolean,
+    modelFamilies: List<ModelFamily>,
+    selectedFamily: ModelFamily?,
+    availableEfforts: List<String>,
+    currentEffortKey: String?,
+    modelListExpanded: Boolean,
+    cardColor: Color,
+    onToggleModelList: () -> Unit,
+    onPickCamera: () -> Unit,
+    onPickImage: () -> Unit,
+    onPickFile: () -> Unit,
+    onSelectFamily: (ModelFamily) -> Unit,
+    onSelectEffort: (String) -> Unit,
+) {
+    val grouped = remember(modelFamilies) { groupModelFamilies(modelFamilies) }
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (modelListExpanded) 180f else 0f,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+        label = "modelChevron",
+    )
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        // Attachments quick action row
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (supportsCamera) {
+                ComposerAttachAction(
+                    icon = Icons.Rounded.PhotoCamera,
+                    label = "Camera",
+                    enabled = !isBusy,
+                    containerColor = cardColor,
+                    onClick = onPickCamera,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            ComposerAttachAction(
+                icon = Icons.Rounded.Image,
+                label = "Image",
+                enabled = !isBusy,
+                containerColor = cardColor,
+                onClick = onPickImage,
+                modifier = Modifier.weight(1f),
+            )
+            ComposerAttachAction(
+                icon = Icons.Rounded.Description,
+                label = "File",
+                enabled = !isBusy,
+                containerColor = cardColor,
+                onClick = onPickFile,
+                modifier = Modifier.weight(1f),
+            )
+        }
+
+        // Expandable inline model selector with distinct trigger button and separate list tray
+        if (modelFamilies.isNotEmpty()) {
+            val triggerColor = if (modelListExpanded) {
+                MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f)
+            } else {
+                cardColor
+            }
+            val listTrayColor = if (cardColor == MaterialTheme.colorScheme.surfaceContainerLowest) {
+                MaterialTheme.colorScheme.surfaceContainer
+            } else {
+                MaterialTheme.colorScheme.surfaceContainerLowest
+            }
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    color = triggerColor,
+                    border = BorderStroke(
+                        width = 1.dp,
+                        color = if (modelListExpanded) {
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+                        } else {
+                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                        },
+                    ),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(18.dp))
+                            .clickable(onClick = onToggleModelList)
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                text = if (modelListExpanded) "SELECT MODEL" else "MODEL",
+                                style = MaterialTheme.typography.labelSmallEmphasized,
+                                color = if (modelListExpanded) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                            )
+                            Text(
+                                text = selectedFamily?.label ?: "Select model",
+                                style = MaterialTheme.typography.titleSmallEmphasized,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.Rounded.KeyboardArrowDown,
+                            contentDescription = if (modelListExpanded) "Collapse models" else "Expand models",
+                            tint = if (modelListExpanded) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            modifier = Modifier.size(22.dp).rotate(chevronRotation),
+                        )
+                    }
+                }
+
+                AnimatedVisibility(
+                    visible = modelListExpanded,
+                    enter = expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) + fadeIn(),
+                    exit = shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec()) + fadeOut(),
+                ) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(18.dp),
+                        color = listTrayColor,
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 260.dp)
+                                .verticalScroll(rememberScrollState())
+                                .padding(horizontal = 8.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            grouped.forEach { (groupTitle, items) ->
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        text = groupTitle.uppercase(),
+                                        style = MaterialTheme.typography.labelSmallEmphasized,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
+                                    )
+                                    items.forEach { fam ->
+                                        val isSelected = fam.id == selectedFamily?.id
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(MaterialTheme.shapes.medium)
+                                                .background(
+                                                    if (isSelected) MaterialTheme.colorScheme.primaryContainer
+                                                    else Color.Transparent,
+                                                )
+                                                .clickable { onSelectFamily(fam) }
+                                                .padding(horizontal = 10.dp, vertical = 9.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                        ) {
+                                            Text(
+                                                text = fam.label,
+                                                style = if (isSelected) {
+                                                    MaterialTheme.typography.labelLargeEmphasized
+                                                } else {
+                                                    MaterialTheme.typography.bodyMedium
+                                                },
+                                                color = if (isSelected) {
+                                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurface
+                                                },
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f),
+                                            )
+                                            if (isSelected) {
+                                                Icon(
+                                                    Icons.Rounded.Check,
+                                                    contentDescription = "Selected",
+                                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                    modifier = Modifier.size(16.dp),
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Inline reasoning effort slider
+        if (availableEfforts.isNotEmpty() && selectedFamily != null) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                color = cardColor,
+            ) {
+                EffortSlider(
+                    efforts = availableEfforts,
+                    selectedEffort = currentEffortKey,
+                    onEffortSelected = onSelectEffort,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ComposerAttachAction(
+    icon: ImageVector,
+    label: String,
+    enabled: Boolean,
+    containerColor: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val contentAlpha = if (enabled) 1f else 0.4f
+    Surface(
+        modifier = modifier
+            .clip(RoundedCornerShape(18.dp))
+            .clickable(enabled = enabled, onClick = onClick),
+        shape = RoundedCornerShape(18.dp),
+        color = containerColor,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 12.dp, horizontal = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary.copy(alpha = contentAlpha),
+                modifier = Modifier.size(22.dp),
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMediumEmphasized,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = contentAlpha),
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun PendingAttachmentsStrip(
+    items: List<PendingAttachment>,
+    onRemove: (String) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        items.forEach { item ->
+            val isImage = item.mimeType.startsWith("image/")
+            val bitmap = item.previewBytes?.let { decodeImageBitmap(it) }
+            val containerColor = if (item.error != null) {
+                MaterialTheme.colorScheme.errorContainer
+            } else {
+                MaterialTheme.colorScheme.surfaceContainerHigh
+            }
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = containerColor,
+            ) {
+                Row(
+                    modifier = Modifier.padding(start = 6.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (isImage && bitmap != null) {
+                        Image(
+                            bitmap = bitmap,
+                            contentDescription = item.filename,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(10.dp)),
+                        )
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(MaterialTheme.colorScheme.surfaceContainerLowest),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = when {
+                                    item.error != null -> Icons.Rounded.ErrorOutline
+                                    isImage -> Icons.Rounded.Image
+                                    else -> Icons.Rounded.Description
+                                },
+                                contentDescription = null,
+                                tint = if (item.error != null) {
+                                    MaterialTheme.colorScheme.error
+                                } else {
+                                    MaterialTheme.colorScheme.primary
+                                },
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                    Column(modifier = Modifier.widthIn(max = 150.dp)) {
+                        Text(
+                            text = item.filename,
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = when {
+                                item.error != null -> "Failed"
+                                item.isUploading -> "Uploading…"
+                                else -> formatFileSize(item.sizeBytes)
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (item.error != null) {
+                                MaterialTheme.colorScheme.error
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                        )
+                    }
+                    if (item.isUploading) {
+                        LoadingIndicator(
+                            modifier = Modifier.size(18.dp),
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    IconButton(
+                        onClick = { onRemove(item.localId) },
+                        modifier = Modifier.size(26.dp),
+                    ) {
+                        Icon(
+                            Icons.Rounded.Close,
+                            contentDescription = "Remove attachment",
+                            modifier = Modifier.size(15.dp),
+                        )
                     }
                 }
             }

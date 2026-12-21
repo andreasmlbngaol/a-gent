@@ -1,6 +1,6 @@
 product:
   type: kmp/lib
-  platforms: [ jvm, android ]
+  platforms: [ jvm, android, wasmJs ]
 
 dependencies:
   - $compose.runtime
@@ -9,22 +9,31 @@ dependencies:
   - $compose.ui
   - $compose.components.resources
   - $compose.preview
-  - $compose.hotReload.runtimeApi
   - $libs.compose.material.icons.extended
   - $libs.androidx.lifecycle.viewmodel.compose
   - $libs.androidx.lifecycle.runtime.compose
   - $kotlin.serialization.json
   - $libs.ktor.client.core
-  - $libs.ktor.client.okhttp
   - $libs.ktor.client.content.negotiation
   - $libs.ktor.client.websockets
   - $libs.ktor.serialization.kotlinx.json
   - $libs.markdown.renderer.core
   - $libs.markdown.renderer.m3
 
+dependencies@jvm:
+  - $compose.hotReload.runtimeApi
+  - $libs.ktor.client.okhttp
+  - $libs.webcam.capture
+  - $libs.webcam.capture.driver.native
+
 dependencies@android:
   - $compose.uiTooling
+  - $compose.hotReload.runtimeApi
   - $libs.androidx.activity.compose
+  - $libs.ktor.client.okhttp
+
+dependencies@wasmJs:
+  - $libs.ktor.client.js
 
 test-dependencies:
   - $libs.kotlinx.coroutines.test

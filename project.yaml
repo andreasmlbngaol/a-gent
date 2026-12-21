@@ -2,3 +2,4 @@ modules:
   - androidApp
   - desktopApp
   - shared
+  - webApp

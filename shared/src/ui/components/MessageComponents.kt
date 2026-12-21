@@ -3,6 +3,7 @@ package id.andreasmlbngaol.agent.ui.components
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -16,9 +17,11 @@ import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Shield
@@ -29,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
@@ -47,6 +51,7 @@ import com.mikepenz.markdown.m3.Markdown
 import com.mikepenz.markdown.m3.markdownColor
 import com.mikepenz.markdown.m3.markdownTypography
 import id.andreasmlbngaol.agent.currentEpochSeconds
+import id.andreasmlbngaol.agent.data.model.AttachmentRecord
 import id.andreasmlbngaol.agent.data.model.DeniedAction
 import id.andreasmlbngaol.agent.data.model.MessageRecord
 import id.andreasmlbngaol.agent.data.model.ToolEventData
@@ -57,6 +62,8 @@ import id.andreasmlbngaol.agent.data.model.parseUsedFraction
 import id.andreasmlbngaol.agent.data.model.shortGroupLabel
 import id.andreasmlbngaol.agent.data.model.shortWindowLabel
 import id.andreasmlbngaol.agent.data.repository.StreamingMessage
+import id.andreasmlbngaol.agent.decodeImageBitmap
+import id.andreasmlbngaol.agent.formatFileSize
 import id.andreasmlbngaol.agent.ui.theme.AccentAmber
 import id.andreasmlbngaol.agent.ui.theme.AccentEmerald
 import id.andreasmlbngaol.agent.ui.theme.AccentRose
@@ -75,7 +82,12 @@ fun usageColor(usedFraction: Float): Color = when {
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun MessageBubble(message: MessageRecord, modifier: Modifier = Modifier) {
+fun MessageBubble(
+    message: MessageRecord,
+    attachmentThumbnails: Map<String, ByteArray> = emptyMap(),
+    onRequestThumbnail: (AttachmentRecord) -> Unit = {},
+    modifier: Modifier = Modifier,
+) {
     val isUser = message.role == "user"
     @Suppress("DEPRECATION")
     val clipboard = LocalClipboardManager.current
@@ -128,6 +140,14 @@ fun MessageBubble(message: MessageRecord, modifier: Modifier = Modifier) {
                 modifier = Modifier.padding(
                     bottom = if (message.content.isNotBlank() || message.deniedActions.isNotEmpty()) 6.dp else 0.dp,
                 ),
+            )
+        }
+        if (message.attachments.isNotEmpty()) {
+            MessageAttachmentsStrip(
+                attachments = message.attachments,
+                thumbnails = attachmentThumbnails,
+                onRequestThumbnail = onRequestThumbnail,
+                modifier = Modifier.padding(bottom = if (message.content.isNotBlank()) 6.dp else 0.dp),
             )
         }
         if (message.content.isNotBlank()) {
@@ -297,6 +317,91 @@ private fun MarkdownMessageContent(
             ),
             modifier = modifier,
         )
+    }
+}
+
+@Composable
+private fun MessageAttachmentsStrip(
+    attachments: List<AttachmentRecord>,
+    thumbnails: Map<String, ByteArray>,
+    onRequestThumbnail: (AttachmentRecord) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .widthIn(max = 680.dp)
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        attachments.forEach { att ->
+            val isImage = att.mimeType.startsWith("image/")
+            val thumbBytes = thumbnails[att.id]
+            LaunchedEffect(att.id, isImage, thumbBytes == null) {
+                if (isImage && thumbBytes == null) {
+                    onRequestThumbnail(att)
+                }
+            }
+            val bitmap = if (thumbBytes != null) decodeImageBitmap(thumbBytes) else null
+            if (isImage && bitmap != null) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+                ) {
+                    Column(modifier = Modifier.width(128.dp)) {
+                        Image(
+                            bitmap = bitmap,
+                            contentDescription = att.filename,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(96.dp),
+                        )
+                        Text(
+                            text = att.filename,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        )
+                    }
+                }
+            } else {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(
+                            imageVector = if (isImage) Icons.Rounded.Image else Icons.Rounded.Description,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Column(modifier = Modifier.widthIn(max = 180.dp)) {
+                            Text(
+                                text = att.filename,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = formatFileSize(att.sizeBytes),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

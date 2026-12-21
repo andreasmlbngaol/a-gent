@@ -420,6 +420,25 @@ data class PatchSessionRequest(
 )
 
 @Serializable
+data class AttachmentRecord(
+    val id: String,
+    @SerialName("session_id")
+    val sessionId: String,
+    val filename: String,
+    @SerialName("mime_type")
+    val mimeType: String,
+    @SerialName("size_bytes")
+    val sizeBytes: Long,
+    @SerialName("created_at")
+    val createdAt: String,
+)
+
+@Serializable
+data class AttachmentEnvelope(
+    val attachment: AttachmentRecord,
+)
+
+@Serializable
 data class MessageRecord(
     val seq: Long = 0,
     val id: String,
@@ -431,6 +450,7 @@ data class MessageRecord(
     val content: String,
     @SerialName("tool_events")
     val toolEvents: List<ToolEventData> = emptyList(),
+    val attachments: List<AttachmentRecord> = emptyList(),
     val usage: JsonObject? = null,
     @SerialName("denied_actions")
     val deniedActions: List<DeniedAction> = emptyList(),
@@ -467,6 +487,8 @@ data class MessagesResponse(
 @Serializable
 data class PostMessageRequest(
     val prompt: String,
+    @SerialName("attachment_ids")
+    val attachmentIds: List<String> = emptyList(),
     val model: String? = null,
     val mode: AgentMode? = null,
     val effort: EffortLevel? = null,

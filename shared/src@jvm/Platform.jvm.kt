@@ -10,6 +10,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.okhttp.OkHttp
+import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.plugins.websocket.WebSockets
+import io.ktor.serialization.kotlinx.json.json
+import kotlinx.serialization.json.Json
+import java.util.UUID
+import java.util.concurrent.TimeUnit
 
 class JVMPlatform : Platform {
     override val name: String = "Java ${System.getProperty("java.version")}"
@@ -18,6 +27,40 @@ class JVMPlatform : Platform {
 actual fun getPlatform(): Platform = JVMPlatform()
 
 actual fun currentEpochSeconds(): Long = System.currentTimeMillis() / 1000L
+
+actual fun generateLocalId(): String = UUID.randomUUID().toString()
+
+actual fun createPlatformHttpClient(json: Json): HttpClient = HttpClient(OkHttp) {
+    engine {
+        config {
+            connectTimeout(15, TimeUnit.SECONDS)
+            readTimeout(45, TimeUnit.SECONDS)
+            writeTimeout(30, TimeUnit.SECONDS)
+            pingInterval(25, TimeUnit.SECONDS)
+        }
+    }
+    install(ContentNegotiation) {
+        json(json)
+    }
+    install(WebSockets)
+    install(HttpTimeout) {
+        requestTimeoutMillis = 45_000
+        connectTimeoutMillis = 15_000
+    }
+}
+
+actual fun usesBrowserHistory(): Boolean = false
+
+actual fun readInitialBrowserRoute(): BrowserRoute? = null
+
+actual fun syncBrowserRoute(route: BrowserRoute, replace: Boolean) = Unit
+
+actual fun popBrowserHistory(): Boolean = false
+
+actual fun updateBrowserDocumentTitle(title: String) = Unit
+
+@Composable
+actual fun BrowserHistoryEffect(onRouteChanged: (BrowserRoute) -> Unit) = Unit
 
 private fun jvmConfigDir(): java.nio.file.Path {
     val base = System.getenv("XDG_CONFIG_HOME")

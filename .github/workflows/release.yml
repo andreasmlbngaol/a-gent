@@ -8,6 +8,8 @@ on:
 
 permissions:
   contents: write
+  pages: write
+  id-token: write
 
 env:
   JPACKAGE_MODULES: java.base,java.desktop,java.logging,java.management,java.naming,java.net.http,java.prefs,java.security.jgss,java.security.sasl,java.xml,jdk.crypto.ec,jdk.unsupported
@@ -31,13 +33,13 @@ jobs:
         uses: android-actions/setup-android@v4
 
       - name: Run shared unit tests
-        run: ./kotlin test -m shared
+        run: ./kotlin test -m shared -p jvm -p android
 
       - name: Decode release keystore
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEYSTORE_ALIAS: ${{ secrets.ANDROID_KEYSTORE_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
@@ -48,7 +50,7 @@ jobs:
           cat > androidApp/keystore.properties <<EOF
           storeFile=${RUNNER_TEMP}/agent-release.jks
           storePassword=${ANDROID_KEYSTORE_PASSWORD}
-          keyAlias=${ANDROID_KEY_ALIAS}
+          keyAlias=${ANDROID_KEYSTORE_ALIAS}
           keyPassword=${ANDROID_KEY_PASSWORD}
           EOF
 
@@ -56,7 +58,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          VERSION_TAG="${GITHUB_REF_NAME:-0.1.1}"
+          VERSION_TAG="${GITHUB_REF_NAME:-v0.3.0}"
           VERSION_NUM="${VERSION_TAG#v}"
           mkdir -p artifacts
           cp androidApp/module.yaml /tmp/module.yaml.orig
@@ -142,7 +144,7 @@ jobs:
       - name: Package .deb
         run: |
           set -euo pipefail
-          VERSION_TAG="${GITHUB_REF_NAME:-0.1.1}"
+          VERSION_TAG="${GITHUB_REF_NAME:-v0.3.0}"
           VERSION_NUM="${VERSION_TAG#v}"
           mkdir -p artifacts
           jpackage \
@@ -160,6 +162,7 @@ jobs:
             --linux-shortcut \
             --linux-menu-group "Utility" \
             --linux-deb-maintainer "andreasmlbngaol@users.noreply.github.com" \
+            --java-options "--enable-native-access=ALL-UNNAMED" \
             --add-modules "$JPACKAGE_MODULES"
           mv artifacts/*.deb "artifacts/AGent-${VERSION_TAG}-linux-amd64.deb"
           ls -lh artifacts/
@@ -213,7 +216,7 @@ jobs:
       - name: Package .msi
         shell: pwsh
         run: |
-          $versionTag = if ($env:GITHUB_REF_NAME) { $env:GITHUB_REF_NAME } else { "0.1.1" }
+          $versionTag = if ($env:GITHUB_REF_NAME) { $env:GITHUB_REF_NAME } else { "v0.3.0" }
           $versionNum = $versionTag.TrimStart("v")
           New-Item -ItemType Directory -Force -Path artifacts | Out-Null
           jpackage `
@@ -232,6 +235,7 @@ jobs:
             --win-dir-chooser `
             --win-per-user-install `
             --win-upgrade-uuid "d9b6f172-4a8c-4c3e-9a4e-8c0a6e2d4b11" `
+            --java-options "--enable-native-access=ALL-UNNAMED" `
             --add-modules $env:JPACKAGE_MODULES
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Get-ChildItem artifacts/*.msi | Move-Item -Destination "artifacts/AGent-${versionTag}-windows-x64.msi" -Force
@@ -244,18 +248,78 @@ jobs:
           path: artifacts/*.msi
           if-no-files-found: error
 
+  build-web:
+    name: Build optimized Web (WasmJs)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Build release wasmJs bundle
+        run: ./kotlin build -m webApp -v release
+
+      - name: Prepare Pages site and release archive
+        run: |
+          set -euo pipefail
+          VERSION_TAG="${GITHUB_REF_NAME:-v0.3.0}"
+          mkdir -p pages-site artifacts
+          cp -r build/tasks/_webApp_buildWasmJsAppWasmJsRelease/* pages-site/
+          cp pages-site/index.html pages-site/404.html
+          touch pages-site/.nojekyll
+          (cd pages-site && zip -r -9 "../artifacts/AGent-${VERSION_TAG}-web-wasm.zip" .)
+          ls -lh pages-site/ artifacts/
+
+      - name: Upload GitHub Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: pages-site
+
+      - name: Upload Web release archive artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AGent-web-wasm
+          path: artifacts/*.zip
+          if-no-files-found: error
+
+  deploy-pages:
+    name: Deploy to GitHub Pages
+    needs: [build-web]
+    runs-on: ubuntu-latest
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
   publish-release:
     name: Publish GitHub Release
-    needs: [build-android, build-linux-deb, build-windows-msi]
+    needs: [build-android, build-linux-deb, build-windows-msi, build-web]
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
 
     steps:
-      - name: Download all artifacts
+      - name: Download release artifacts
         uses: actions/download-artifact@v4
         with:
           path: artifacts
           merge-multiple: true
+          pattern: AGent-*
 
       - name: Prepare release notes
         run: |
@@ -263,11 +327,14 @@ jobs:
           cat > NOTES.md <<EOF
           ## AGent ${VERSION}
 
+          Live Web App: **[andreasmlbngaol.github.io/a-gent](https://andreasmlbngaol.github.io/a-gent/)**
+
           ### Downloads
-          - **\`AGent-${VERSION}-arm.apk\`**: Android phones and tablets (ARM64 + ARMv7, signed, R8 minified, resource-shrunk, with baseline profile). Recommended for almost all Android devices.
+          - **\`AGent-${VERSION}-arm.apk\`**: Android phones and tablets (ARM64 + ARMv7, signed, R8 minified, resource-shrunk, with baseline profile). Recommended for most devices.
           - **\`AGent-${VERSION}-x86.apk\`**: Android emulators, Intel x86 devices, and some ChromeOS setups (x86_64 + x86).
-          - **\`AGent-${VERSION}-linux-amd64.deb\`**: Debian/Ubuntu Linux desktop installer (x86_64).
-          - **\`AGent-${VERSION}-windows-x64.msi\`**: Windows desktop installer (x86_64).
+          - **\`AGent-${VERSION}-linux-amd64.deb\`**: Debian/Ubuntu Linux desktop installer (x86_64, lean runtime, native webcam support).
+          - **\`AGent-${VERSION}-windows-x64.msi\`**: Windows desktop installer (x86_64, lean runtime, native webcam support).
+          - **\`AGent-${VERSION}-web-wasm.zip\`**: Self-hostable optimized Kotlin/Wasm web bundle with browser history routing.
           EOF
           ls -lh artifacts/
 

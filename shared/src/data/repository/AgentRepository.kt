@@ -1,5 +1,7 @@
 package id.andreasmlbngaol.agent.data.repository
 
+import id.andreasmlbngaol.agent.PickedAttachment
+import id.andreasmlbngaol.agent.generateLocalId
 import id.andreasmlbngaol.agent.data.model.*
 import id.andreasmlbngaol.agent.data.net.AgentApiClient
 import id.andreasmlbngaol.agent.data.net.ApiException
@@ -15,6 +17,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.contentOrNull
@@ -24,6 +28,21 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
+
+private const val MAX_ATTACHMENT_BYTES = 25L * 1024L * 1024L
+private const val MAX_ATTACHMENTS_PER_MESSAGE = 10
+
+data class PendingAttachment(
+    val localId: String,
+    val sessionId: String,
+    val filename: String,
+    val mimeType: String,
+    val sizeBytes: Long,
+    val previewBytes: ByteArray? = null,
+    val uploaded: AttachmentRecord? = null,
+    val isUploading: Boolean = true,
+    val error: String? = null,
+)
 
 data class StreamingMessage(
     val sessionId: String,
@@ -50,6 +69,8 @@ data class AppUiState(
     val sessions: List<SessionRecord> = emptyList(),
     val selectedSessionId: String? = null,
     val messages: List<MessageRecord> = emptyList(),
+    val pendingAttachments: List<PendingAttachment> = emptyList(),
+    val attachmentThumbnails: Map<String, ByteArray> = emptyMap(),
     val streaming: StreamingMessage? = null,
     val activeRunId: String? = null,
     val activeRunSessionId: String? = null,
@@ -82,6 +103,8 @@ class AgentRepository(
     )
 
     private var wsJob: Job? = null
+    private val inFlightThumbnails = mutableSetOf<String>()
+    private val thumbnailMutex = Mutex()
 
     init {
         val creds = secureStore.load()
@@ -187,6 +210,7 @@ class AgentRepository(
             it.copy(
                 selectedSessionId = sessionId,
                 messages = emptyList(),
+                pendingAttachments = emptyList(),
                 errorMessage = null,
             )
         }
@@ -356,10 +380,138 @@ class AgentRepository(
         }
     }
 
+    fun showError(message: String) {
+        _state.update { it.copy(errorMessage = message) }
+    }
+
+    fun addAttachment(picked: PickedAttachment) {
+        val session = _state.value.selectedSession
+        if (session == null) {
+            _state.update { it.copy(errorMessage = "Create or select a session first") }
+            return
+        }
+        if (_state.value.pendingAttachments.size >= MAX_ATTACHMENTS_PER_MESSAGE) {
+            _state.update { it.copy(errorMessage = "Maximum $MAX_ATTACHMENTS_PER_MESSAGE attachments per message") }
+            return
+        }
+        if (picked.sizeBytes <= 0L) {
+            _state.update { it.copy(errorMessage = "Selected file is empty") }
+            return
+        }
+        if (picked.sizeBytes > MAX_ATTACHMENT_BYTES) {
+            _state.update { it.copy(errorMessage = "File exceeds 25 MB limit") }
+            return
+        }
+
+        val localId = generateLocalId()
+        val entry = PendingAttachment(
+            localId = localId,
+            sessionId = session.id,
+            filename = picked.filename,
+            mimeType = picked.mimeType,
+            sizeBytes = picked.sizeBytes,
+            previewBytes = picked.previewBytes,
+            isUploading = true,
+        )
+        _state.update { it.copy(pendingAttachments = it.pendingAttachments + entry, errorMessage = null) }
+
+        scope.launch {
+            try {
+                val bytes = picked.readBytes()
+                if (bytes.size.toLong() > MAX_ATTACHMENT_BYTES) {
+                    throw IllegalStateException("File exceeds 25 MB limit")
+                }
+                val uploaded = api.uploadAttachment(
+                    sessionId = session.id,
+                    filename = picked.filename,
+                    mimeType = picked.mimeType,
+                    bytes = bytes,
+                )
+                _state.update { st ->
+                    val nextThumbs = if (picked.previewBytes != null) {
+                        st.attachmentThumbnails + (uploaded.id to picked.previewBytes)
+                    } else {
+                        st.attachmentThumbnails
+                    }
+                    st.copy(
+                        pendingAttachments = st.pendingAttachments.map { item ->
+                            if (item.localId == localId) {
+                                item.copy(
+                                    filename = uploaded.filename,
+                                    sizeBytes = uploaded.sizeBytes,
+                                    uploaded = uploaded,
+                                    isUploading = false,
+                                    error = null,
+                                )
+                            } else {
+                                item
+                            }
+                        },
+                        attachmentThumbnails = nextThumbs,
+                    )
+                }
+            } catch (e: Throwable) {
+                val msg = friendlyError(e)
+                _state.update { st ->
+                    st.copy(
+                        pendingAttachments = st.pendingAttachments.map { item ->
+                            if (item.localId == localId) {
+                                item.copy(isUploading = false, error = msg)
+                            } else {
+                                item
+                            }
+                        },
+                        errorMessage = "Upload failed: $msg",
+                    )
+                }
+            }
+        }
+    }
+
+    fun removePendingAttachment(localId: String) {
+        _state.update { st ->
+            st.copy(pendingAttachments = st.pendingAttachments.filterNot { it.localId == localId })
+        }
+    }
+
+    fun loadAttachmentThumbnail(sessionId: String, attachment: AttachmentRecord) {
+        if (!attachment.mimeType.startsWith("image/")) return
+        if (_state.value.attachmentThumbnails.containsKey(attachment.id)) return
+        if (attachment.sizeBytes > 12L * 1024L * 1024L) return
+        scope.launch {
+            val shouldFetch = thumbnailMutex.withLock {
+                if (_state.value.attachmentThumbnails.containsKey(attachment.id)) {
+                    false
+                } else {
+                    inFlightThumbnails.add(attachment.id)
+                }
+            }
+            if (!shouldFetch) return@launch
+            try {
+                val bytes = api.downloadAttachmentBytes(sessionId, attachment.id)
+                _state.update { st ->
+                    st.copy(attachmentThumbnails = st.attachmentThumbnails + (attachment.id to bytes))
+                }
+            } catch (_: Throwable) {
+                // Keep placeholder file chip if thumbnail download fails.
+            } finally {
+                thumbnailMutex.withLock {
+                    inFlightThumbnails.remove(attachment.id)
+                }
+            }
+        }
+    }
+
     fun sendMessage(prompt: String) {
         val session = _state.value.selectedSession ?: return
+        val pending = _state.value.pendingAttachments
+        if (pending.any { it.isUploading }) {
+            _state.update { it.copy(infoMessage = "Please wait for uploads to finish") }
+            return
+        }
+        val ready = pending.mapNotNull { it.uploaded }
         val clean = prompt.trim()
-        if (clean.isEmpty()) return
+        if (clean.isEmpty() && ready.isEmpty()) return
 
         scope.launch {
             _state.update { it.copy(isSending = true, errorMessage = null) }
@@ -368,6 +520,7 @@ class AgentRepository(
                     session.id,
                     PostMessageRequest(
                         prompt = clean,
+                        attachmentIds = ready.map { it.id },
                         model = session.model,
                         mode = session.mode,
                         effort = session.effort,
@@ -383,6 +536,7 @@ class AgentRepository(
                     st.copy(
                         isSending = false,
                         messages = appended,
+                        pendingAttachments = emptyList(),
                         activeRunId = started.run.id,
                         activeRunSessionId = started.sessionId,
                         streaming = StreamingMessage(
