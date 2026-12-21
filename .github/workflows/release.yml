@@ -8,8 +8,6 @@ on:
 
 permissions:
   contents: write
-  pages: write
-  id-token: write
 
 env:
   JPACKAGE_MODULES: java.base,java.desktop,java.logging,java.management,java.naming,java.net.http,java.prefs,java.security.jgss,java.security.sasl,java.xml,jdk.crypto.ec,jdk.unsupported
@@ -39,7 +37,7 @@ jobs:
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEYSTORE_ALIAS: ${{ secrets.ANDROID_KEYSTORE_ALIAS }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
@@ -50,7 +48,7 @@ jobs:
           cat > androidApp/keystore.properties <<EOF
           storeFile=${RUNNER_TEMP}/agent-release.jks
           storePassword=${ANDROID_KEYSTORE_PASSWORD}
-          keyAlias=${ANDROID_KEYSTORE_ALIAS}
+          keyAlias=${ANDROID_KEY_ALIAS}
           keyPassword=${ANDROID_KEY_PASSWORD}
           EOF
 
@@ -262,13 +260,10 @@ jobs:
           distribution: temurin
           java-version: "25"
 
-      - name: Configure GitHub Pages
-        uses: actions/configure-pages@v5
-
       - name: Build release wasmJs bundle
         run: ./kotlin build -m webApp -v release
 
-      - name: Prepare Pages site and release archive
+      - name: Prepare release archive
         run: |
           set -euo pipefail
           VERSION_TAG="${GITHUB_REF_NAME:-v0.3.0}"
@@ -279,33 +274,12 @@ jobs:
           (cd pages-site && zip -r -9 "../artifacts/AGent-${VERSION_TAG}-web-wasm.zip" .)
           ls -lh pages-site/ artifacts/
 
-      - name: Upload GitHub Pages artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: pages-site
-
       - name: Upload Web release archive artifact
         uses: actions/upload-artifact@v4
         with:
           name: AGent-web-wasm
           path: artifacts/*.zip
           if-no-files-found: error
-
-  deploy-pages:
-    name: Deploy to GitHub Pages
-    needs: [build-web]
-    runs-on: ubuntu-latest
-    concurrency:
-      group: pages
-      cancel-in-progress: false
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-
-    steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
 
   publish-release:
     name: Publish GitHub Release

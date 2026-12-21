@@ -20,3 +20,5 @@ COMPONENT_MAPPING.md
 !**/module.xcodeproj/project.xcworkspace/
 **/xcshareddata/WorkspaceSettings.xcsettings
 xcuserdata
+__pycache__/
+*.pyc
