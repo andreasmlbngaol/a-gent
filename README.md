@@ -92,7 +92,7 @@ built with the [Kotlin Toolchain](https://kotlin-toolchain.org/dev/).
 
 ### Project structure
 
-- [`/androidApp`](./androidApp): Android application module (`id.andreasmlbngaol.agent`, `v0.3.0`).
+- [`/androidApp`](./androidApp): Android application module (`id.andreasmlbngaol.agent`, `v0.3.1`).
 - [`/desktopApp`](./desktopApp): Desktop (JVM) application module.
 - [`/webApp`](./webApp): Web (WasmJs) application module deployed to GitHub Pages.
 - [`/shared`](./shared): Shared Compose UI, networking, storage, browser routing, and models. Common code lives in [`shared/src`](./shared/src); platform-specific code lives in `shared/src@android`, `shared/src@jvm`, and `shared/src@wasmJs`.

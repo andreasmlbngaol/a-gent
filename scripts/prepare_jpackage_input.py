@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Unpacks Kotlin Toolchain's Spring-Boot executable JAR into a lean flat jpackage --input directory,
-stripping unused cross-platform Skiko and webcam native binaries for the target OS/arch and dropping
-the unused legacy BridJ dependency."""
+stripping unused cross-platform Skiko and webcam native binaries for the target OS/arch, skipping
+dev-only/unused JARs, and keeping only the highest version of duplicate semver JARs."""
 
 import argparse
 import io
+import re
 import shutil
 import zipfile
 from pathlib import Path
@@ -25,7 +26,15 @@ WEBCAM_NATIVE_PREFIXES = {
 
 SKIP_JAR_PREFIXES = (
     "bridj-",
+    "hot-reload-",
+    "dx-",
 )
+
+SEMVER_JAR_RE = re.compile(r"^(?P<artifact>.+)-(?P<version>\d+(?:\.\d+)+)\.jar$")
+
+
+def parse_semver(ver: str) -> tuple[int, ...]:
+    return tuple(int(part) for part in ver.split("."))
 
 
 def strip_skiko_runtime(raw_bytes: bytes, keep_key: str) -> bytes:
@@ -93,7 +102,23 @@ def main() -> None:
                 app_jar.writestr(rel, outer.read(item.filename))
         total_bytes += app_jar_path.stat().st_size
 
-        # 2. Extract BOOT-INF/lib/*.jar flat into --input, stripping unused platform natives
+        # 2. Find highest version among duplicate semver JARs (leave hash-suffixed JARs untouched).
+        best_semver: dict[str, tuple[int, ...]] = {}
+        for item in outer.infolist():
+            if not item.filename.startswith("BOOT-INF/lib/") or item.is_dir():
+                continue
+            jar_name = Path(item.filename).name
+            if not jar_name.endswith(".jar") or jar_name.startswith(SKIP_JAR_PREFIXES):
+                continue
+            match = SEMVER_JAR_RE.match(jar_name)
+            if match:
+                art = match.group("artifact")
+                ver = parse_semver(match.group("version"))
+                prev = best_semver.get(art)
+                if prev is None or ver > prev:
+                    best_semver[art] = ver
+
+        # 3. Extract BOOT-INF/lib/*.jar flat into --input, stripping unused platform natives
         for item in outer.infolist():
             if not item.filename.startswith("BOOT-INF/lib/") or item.is_dir():
                 continue
@@ -103,6 +128,13 @@ def main() -> None:
             if jar_name.startswith(SKIP_JAR_PREFIXES):
                 print(f"Skipped unused jar: {jar_name}")
                 continue
+            match = SEMVER_JAR_RE.match(jar_name)
+            if match:
+                art = match.group("artifact")
+                ver = parse_semver(match.group("version"))
+                if ver < best_semver[art]:
+                    print(f"Skipped duplicate older jar: {jar_name}")
+                    continue
             data = outer.read(item.filename)
             if jar_name.startswith("skiko-awt-runtime-all-"):
                 before_mb = len(data) / 1e6
