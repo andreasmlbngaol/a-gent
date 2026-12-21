@@ -14,10 +14,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.BrightnessAuto
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.DarkMode
-import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -99,9 +96,9 @@ fun ThemeToggleButton(
             label = "themeIcon",
         ) { mode ->
             val (icon, desc) = when (mode) {
-                ThemeMode.LIGHT -> Icons.Rounded.LightMode to "Theme: Light"
-                ThemeMode.DARK -> Icons.Rounded.DarkMode to "Theme: Dark"
-                ThemeMode.SYSTEM -> Icons.Rounded.BrightnessAuto to "Theme: System"
+                ThemeMode.LIGHT -> AppIcons.LightMode to "Theme: Light"
+                ThemeMode.DARK -> AppIcons.DarkMode to "Theme: Dark"
+                ThemeMode.SYSTEM -> AppIcons.BrightnessAuto to "Theme: System"
             }
             Icon(icon, contentDescription = desc, modifier = Modifier.size(20.dp))
         }

@@ -161,6 +161,14 @@ jobs:
             --linux-menu-group "Utility" \
             --linux-deb-maintainer "andreasmlbngaol@users.noreply.github.com" \
             --java-options "--enable-native-access=ALL-UNNAMED" \
+            --java-options "-XX:+UseSerialGC" \
+            --java-options "-Xmx192m" \
+            --java-options "-XX:MinHeapFreeRatio=10" \
+            --java-options "-XX:MaxHeapFreeRatio=25" \
+            --java-options "-XX:ReservedCodeCacheSize=32m" \
+            --java-options "-XX:TieredStopAtLevel=1" \
+            --java-options "-XX:MaxMetaspaceSize=96m" \
+            --java-options "-Xss512k" \
             --add-modules "$JPACKAGE_MODULES"
           mv artifacts/*.deb "artifacts/AGent-${VERSION_TAG}-linux-amd64.deb"
           ls -lh artifacts/
@@ -234,6 +242,14 @@ jobs:
             --win-per-user-install `
             --win-upgrade-uuid "d9b6f172-4a8c-4c3e-9a4e-8c0a6e2d4b11" `
             --java-options "--enable-native-access=ALL-UNNAMED" `
+            --java-options "-XX:+UseSerialGC" `
+            --java-options "-Xmx192m" `
+            --java-options "-XX:MinHeapFreeRatio=10" `
+            --java-options "-XX:MaxHeapFreeRatio=25" `
+            --java-options "-XX:ReservedCodeCacheSize=32m" `
+            --java-options "-XX:TieredStopAtLevel=1" `
+            --java-options "-XX:MaxMetaspaceSize=96m" `
+            --java-options "-Xss512k" `
             --add-modules $env:JPACKAGE_MODULES
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Get-ChildItem artifacts/*.msi | Move-Item -Destination "artifacts/AGent-${versionTag}-windows-x64.msi" -Force

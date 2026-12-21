@@ -15,16 +15,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.Image
-import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -120,7 +111,7 @@ fun MessageBubble(
                         modifier = Modifier.size(24.dp),
                     ) {
                         Icon(
-                            imageVector = if (copied) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
+                            imageVector = if (copied) Icons.Rounded.Check else AppIcons.ContentCopy,
                             contentDescription = if (copied) "Copied" else "Copy message",
                             tint = if (copied) AccentEmerald else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                             modifier = Modifier.size(13.dp),
@@ -186,7 +177,7 @@ fun MessageBubble(
                     modifier = Modifier.size(28.dp),
                 ) {
                     Icon(
-                        imageVector = if (copied) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
+                        imageVector = if (copied) Icons.Rounded.Check else AppIcons.ContentCopy,
                         contentDescription = if (copied) "Copied" else "Copy message",
                         tint = if (copied) AccentEmerald else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
                         modifier = Modifier.size(15.dp),
@@ -379,7 +370,7 @@ private fun MessageAttachmentsStrip(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Icon(
-                            imageVector = if (isImage) Icons.Rounded.Image else Icons.Rounded.Description,
+                            imageVector = if (isImage) AppIcons.Image else AppIcons.Description,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(18.dp),
@@ -692,13 +683,13 @@ fun ToolCallsGroup(tools: List<ToolEventData>, modifier: Modifier = Modifier) {
                             color = contentTint,
                         )
                         errorCount > 0 -> Icon(
-                            Icons.Rounded.ErrorOutline,
+                            AppIcons.ErrorOutline,
                             contentDescription = "Tool errors",
                             tint = contentTint,
                             modifier = Modifier.size(14.dp),
                         )
                         else -> Icon(
-                            Icons.Rounded.Layers,
+                            AppIcons.Layers,
                             contentDescription = "Grouped tool calls",
                             tint = contentTint,
                             modifier = Modifier.size(14.dp),
@@ -720,7 +711,7 @@ fun ToolCallsGroup(tools: List<ToolEventData>, modifier: Modifier = Modifier) {
                         )
                     }
                     Icon(
-                        imageVector = if (groupExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                        imageVector = if (groupExpanded) AppIcons.ExpandLess else AppIcons.ExpandMore,
                         contentDescription = null,
                         tint = contentTint.copy(alpha = 0.78f),
                         modifier = Modifier.size(15.dp),
@@ -803,7 +794,7 @@ fun ToolCallCard(
                         color = tint,
                     )
                     isError -> Icon(
-                        Icons.Rounded.ErrorOutline,
+                        AppIcons.ErrorOutline,
                         contentDescription = "Tool error",
                         tint = tint,
                         modifier = Modifier.size(13.dp),
@@ -833,7 +824,7 @@ fun ToolCallCard(
                     )
                 }
                 Icon(
-                    imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                    imageVector = if (expanded) AppIcons.ExpandLess else AppIcons.ExpandMore,
                     contentDescription = null,
                     tint = tint.copy(alpha = 0.72f),
                     modifier = Modifier.size(14.dp),
@@ -899,7 +890,7 @@ fun DeniedActionsBanner(actions: List<DeniedAction>, modifier: Modifier = Modifi
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Icon(
-                Icons.Rounded.Shield,
+                AppIcons.Shield,
                 contentDescription = null,
                 tint = AccentAmber,
                 modifier = Modifier.size(16.dp),

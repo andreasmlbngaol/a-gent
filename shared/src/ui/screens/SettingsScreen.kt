@@ -8,15 +8,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material3.*
+import id.andreasmlbngaol.agent.ui.components.AppIcons
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -173,7 +171,7 @@ fun SettingsScreen(
                                     color = MaterialTheme.colorScheme.onPrimary,
                                 )
                             } else {
-                                Icon(Icons.Rounded.Save, contentDescription = "Save default model")
+                                Icon(AppIcons.Save, contentDescription = "Save default model")
                             }
                         }
                     },
@@ -397,7 +395,7 @@ fun SettingsScreen(
                                             shapes = IconButtonDefaults.shapes(),
                                         ) {
                                             Icon(
-                                                Icons.Rounded.DeleteOutline,
+                                                AppIcons.DeleteOutline,
                                                 contentDescription = "Revoke device",
                                                 tint = AccentRose,
                                             )
@@ -430,7 +428,7 @@ fun SettingsScreen(
                         ),
                     ) {
                         Icon(
-                            Icons.AutoMirrored.Rounded.Logout,
+                            AppIcons.AutoMirroredLogout,
                             contentDescription = null,
                             modifier = Modifier.size(18.dp),
                         )

@@ -9,7 +9,7 @@ dependencies:
   - $compose.ui
   - $compose.components.resources
   - $compose.preview
-  - $libs.compose.material.icons.extended
+  - $libs.compose.material.icons.core
   - $libs.androidx.lifecycle.viewmodel.compose
   - $libs.androidx.lifecycle.runtime.compose
   - $kotlin.serialization.json

@@ -5,10 +5,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Cameraswitch
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material3.*
+import id.andreasmlbngaol.agent.ui.components.AppIcons
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -308,7 +307,7 @@ private fun DesktopCameraDialog(
                                 shapes = IconButtonDefaults.shapes(),
                                 enabled = !isCapturing,
                             ) {
-                                Icon(Icons.Rounded.Cameraswitch, contentDescription = "Switch camera")
+                                Icon(AppIcons.Cameraswitch, contentDescription = "Switch camera")
                             }
                             DropdownMenu(
                                 expanded = cameraMenuOpen,
@@ -424,7 +423,7 @@ private fun DesktopCameraDialog(
                             )
                         } else {
                             Icon(
-                                Icons.Rounded.PhotoCamera,
+                                AppIcons.PhotoCamera,
                                 contentDescription = null,
                                 modifier = Modifier.size(18.dp),
                             )

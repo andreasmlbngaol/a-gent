@@ -27,21 +27,15 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.MenuOpen
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Menu
-import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.*
+import id.andreasmlbngaol.agent.ui.components.AppIcons
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -328,7 +322,7 @@ private fun DesktopCollapsibleRail(
                             shapes = IconButtonDefaults.shapes(),
                             modifier = Modifier.size(36.dp),
                         ) {
-                            Icon(Icons.AutoMirrored.Rounded.MenuOpen, contentDescription = "Collapse navigation")
+                            Icon(AppIcons.AutoMirroredMenuOpen, contentDescription = "Collapse navigation")
                         }
                     }
                     Button(
@@ -753,7 +747,7 @@ private fun SessionListRow(
                 modifier = Modifier.size(30.dp),
             ) {
                 Icon(
-                    Icons.Rounded.DeleteOutline,
+                    AppIcons.DeleteOutline,
                     contentDescription = "Delete session",
                     modifier = Modifier.size(16.dp),
                 )
@@ -1264,7 +1258,7 @@ private fun ComposerBar(
                             ),
                             modifier = Modifier.size(52.dp),
                         ) {
-                            Icon(Icons.Rounded.Stop, contentDescription = "Stop run")
+                            Icon(AppIcons.Stop, contentDescription = "Stop run")
                         }
                     } else {
                         FilledIconButton(
@@ -1318,7 +1312,7 @@ private fun ComposerOptionsContent(
         ) {
             if (supportsCamera) {
                 ComposerAttachAction(
-                    icon = Icons.Rounded.PhotoCamera,
+                    icon = AppIcons.PhotoCamera,
                     label = "Camera",
                     enabled = !isBusy,
                     containerColor = cardColor,
@@ -1327,7 +1321,7 @@ private fun ComposerOptionsContent(
                 )
             }
             ComposerAttachAction(
-                icon = Icons.Rounded.Image,
+                icon = AppIcons.Image,
                 label = "Image",
                 enabled = !isBusy,
                 containerColor = cardColor,
@@ -1335,7 +1329,7 @@ private fun ComposerOptionsContent(
                 modifier = Modifier.weight(1f),
             )
             ComposerAttachAction(
-                icon = Icons.Rounded.Description,
+                icon = AppIcons.Description,
                 label = "File",
                 enabled = !isBusy,
                 containerColor = cardColor,
@@ -1598,9 +1592,9 @@ private fun PendingAttachmentsStrip(
                         ) {
                             Icon(
                                 imageVector = when {
-                                    item.error != null -> Icons.Rounded.ErrorOutline
-                                    isImage -> Icons.Rounded.Image
-                                    else -> Icons.Rounded.Description
+                                    item.error != null -> AppIcons.ErrorOutline
+                                    isImage -> AppIcons.Image
+                                    else -> AppIcons.Description
                                 },
                                 contentDescription = null,
                                 tint = if (item.error != null) {
